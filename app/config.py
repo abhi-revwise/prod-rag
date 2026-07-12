@@ -8,5 +8,22 @@ class Settings(BaseSettings):
 
     gemini_api_key: str
 
+    # Model selection
+    embedding_model: str = "gemini-embedding-001"
+    generation_model: str = "gemini-3.5-flash"
+    embedding_dim: int = 3072
+
+    # Chunking
+    chunk_size: int = 1000
+    chunk_overlap: int = 150
+
+    # Embedding / retrieval
+    embed_batch_size: int = 50
+    top_k: int = 5
+
+    # Qdrant (local, on-disk)
+    qdrant_path: str = "./qdrant_data"
+    qdrant_collection: str = "kb_docs"
+
 
 settings = Settings()
