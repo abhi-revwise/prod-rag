@@ -8,6 +8,7 @@ dependencies = [
     "flashrank>=0.2.10",
     "google-genai>=2.11.0",
     "langchain-text-splitters>=1.1.2",
+    "langgraph>=1.2.9",
     "pydantic-settings>=2.14.2",
     "qdrant-client>=1.18.0",
 ]

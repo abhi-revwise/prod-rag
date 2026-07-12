@@ -133,3 +133,22 @@ def answer_conversational(question: str, memory) -> dict:
         "sources": sources,
         "rewritten_question": standalone,
     }
+
+
+def answer_agentic(question: str, memory) -> dict:
+    """Answer via the LangGraph agent, which decides whether to retrieve at all."""
+    from app.graph.builder import graph
+
+    result = graph.invoke({"question": question, "history": memory.history_text()})
+
+    answer_text = result["answer"]
+    # Record both turns so future follow-ups can resolve against them.
+    memory.add_turn("user", question)
+    memory.add_turn("assistant", answer_text)
+
+    return {
+        "answer": answer_text,
+        "sources": result.get("sources", []),
+        "route": result["route"],
+        "standalone_question": result["standalone_question"],
+    }
