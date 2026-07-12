@@ -26,3 +26,8 @@ This project uses [uv](https://docs.astral.sh/uv/) for dependency and environmen
    ```
 
    A successful run prints an embedding vector of length **3072**.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md) — how the pipeline is built (components, data flow, config).
+- [Roadmap](docs/ROADMAP.md) — what's done and what's planned.
