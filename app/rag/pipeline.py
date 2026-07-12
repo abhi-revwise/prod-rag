@@ -138,17 +138,21 @@ def answer_conversational(question: str, memory) -> dict:
 def answer_agentic(question: str, memory) -> dict:
     """Answer via the LangGraph agent, which decides whether to retrieve at all."""
     from app.graph.builder import graph
+    from app.observability import logfire
 
-    result = graph.invoke({"question": question, "history": memory.history_text()})
+    with logfire.span("answer_agentic") as span:
+        span.set_attribute("question", question)
+        result = graph.invoke({"question": question, "history": memory.history_text()})
 
-    answer_text = result["answer"]
-    # Record both turns so future follow-ups can resolve against them.
-    memory.add_turn("user", question)
-    memory.add_turn("assistant", answer_text)
+        answer_text = result["answer"]
+        # Record both turns so future follow-ups can resolve against them.
+        memory.add_turn("user", question)
+        memory.add_turn("assistant", answer_text)
 
-    return {
-        "answer": answer_text,
-        "sources": result.get("sources", []),
-        "route": result["route"],
-        "standalone_question": result["standalone_question"],
-    }
+        span.set_attribute("route", result["route"])
+        return {
+            "answer": answer_text,
+            "sources": result.get("sources", []),
+            "route": result["route"],
+            "standalone_question": result["standalone_question"],
+        }

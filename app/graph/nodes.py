@@ -10,6 +10,7 @@ from google import genai
 
 from app.config import settings
 from app.graph.state import GraphState
+from app.observability import logfire
 from app.retrieval import vector_store
 from app.retrieval.embeddings import embed_query
 from app.retrieval.reranker import rerank
@@ -77,52 +78,61 @@ def planner_node(state: GraphState) -> dict:
     The planner is what makes this agentic — it decides whether retrieval is even
     needed instead of always running it.
     """
-    prompt = PLANNER_TEMPLATE.format(
-        history=state["history"], question=state["question"]
-    )
-    response = client.models.generate_content(
-        model=settings.generation_model,
-        contents=prompt,
-    )
-    try:
-        parsed = _parse_planner_json(response.text)
-        route = parsed["route"]
-        standalone = parsed.get("standalone_question") or state["question"]
-        if route not in {"retrieve", "direct"}:
-            raise ValueError(f"unexpected route: {route}")
-    except (json.JSONDecodeError, KeyError, ValueError):
-        # On any parse failure, prefer to look something up rather than miss it.
-        route = "retrieve"
-        standalone = state["question"]
-    return {"route": route, "standalone_question": standalone}
+    with logfire.span("planner_node") as span:
+        prompt = PLANNER_TEMPLATE.format(
+            history=state["history"], question=state["question"]
+        )
+        response = client.models.generate_content(
+            model=settings.generation_model,
+            contents=prompt,
+        )
+        try:
+            parsed = _parse_planner_json(response.text)
+            route = parsed["route"]
+            standalone = parsed.get("standalone_question") or state["question"]
+            if route not in {"retrieve", "direct"}:
+                raise ValueError(f"unexpected route: {route}")
+        except (json.JSONDecodeError, KeyError, ValueError):
+            # On any parse failure, prefer to look something up rather than miss it.
+            route = "retrieve"
+            standalone = state["question"]
+        span.set_attribute("route", route)
+        span.set_attribute("standalone_question", standalone)
+        return {"route": route, "standalone_question": standalone}
 
 
 def retriever_node(state: GraphState) -> dict:
     """Embed the standalone question, search a wide pool, and rerank to top_k."""
-    query_vector = embed_query(state["standalone_question"])
-    candidates = vector_store.search(query_vector, limit=settings.rerank_candidates)
-    reranked = rerank(state["standalone_question"], candidates)
-    return {"context": reranked, "sources": reranked}
+    with logfire.span("retriever_node") as span:
+        query_vector = embed_query(state["standalone_question"])
+        candidates = vector_store.search(query_vector, limit=settings.rerank_candidates)
+        reranked = rerank(state["standalone_question"], candidates)
+        span.set_attribute("num_candidates", len(candidates))
+        span.set_attribute("num_sources", len(reranked))
+        return {"context": reranked, "sources": reranked}
 
 
 def responder_node(state: GraphState) -> dict:
     """Generate the final answer, grounded in context when retrieval happened."""
-    context = state.get("context") or []
-    if context:
-        context_text = "\n\n".join(
-            f"[{chunk['source']}] {chunk['text']}" for chunk in context
+    with logfire.span("responder_node") as span:
+        context = state.get("context") or []
+        if context:
+            context_text = "\n\n".join(
+                f"[{chunk['source']}] {chunk['text']}" for chunk in context
+            )
+            prompt = GROUNDED_TEMPLATE.format(
+                history=state["history"],
+                context=context_text,
+                question=state["standalone_question"],
+            )
+        else:
+            prompt = DIRECT_TEMPLATE.format(
+                history=state["history"], question=state["question"]
+            )
+        response = client.models.generate_content(
+            model=settings.generation_model,
+            contents=prompt,
         )
-        prompt = GROUNDED_TEMPLATE.format(
-            history=state["history"],
-            context=context_text,
-            question=state["standalone_question"],
-        )
-    else:
-        prompt = DIRECT_TEMPLATE.format(
-            history=state["history"], question=state["question"]
-        )
-    response = client.models.generate_content(
-        model=settings.generation_model,
-        contents=prompt,
-    )
-    return {"answer": response.text}
+        span.set_attribute("has_context", bool(context))
+        span.set_attribute("answer_length", len(response.text))
+        return {"answer": response.text}

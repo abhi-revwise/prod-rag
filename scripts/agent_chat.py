@@ -6,11 +6,15 @@ import logging
 for noisy in ("httpx", "google_genai", "flashrank"):
     logging.getLogger(noisy).setLevel(logging.WARNING)
 
+from app.observability import setup_observability
 from app.memory.conversation import ConversationMemory
 from app.rag.pipeline import answer_agentic
 
 
 def main() -> None:
+    # Configure Logfire once, before the graph runs, so every turn is traced.
+    setup_observability()
+
     memory = ConversationMemory()
     print("Agentic RAG chat — type 'exit' or 'quit' to stop.\n")
 

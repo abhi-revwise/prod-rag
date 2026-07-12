@@ -32,5 +32,10 @@ class Settings(BaseSettings):
     qdrant_path: str = "./qdrant_data"
     qdrant_collection: str = "kb_docs"
 
+    # Observability (Pydantic Logfire)
+    logfire_token: str | None = None  # optional; enables the Logfire cloud dashboard
+    service_name: str = "prod-rag"
+    observability_enabled: bool = True
+
 
 settings = Settings()

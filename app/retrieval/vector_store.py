@@ -6,6 +6,7 @@ from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 
 from app.config import settings
+from app.observability import logfire
 
 client = QdrantClient(path=settings.qdrant_path)
 
@@ -45,10 +46,13 @@ def search(query_vector: list[float], limit: int = settings.rerank_candidates) -
     Defaults to the wider rerank_candidates pool so a reranker can re-score them
     down to top_k; pass a smaller limit for direct (non-reranked) retrieval.
     """
-    results = client.query_points(
-        collection_name=settings.qdrant_collection,
-        query=query_vector,
-        limit=limit,
-        with_payload=True,
-    ).points
-    return [{**point.payload, "score": point.score} for point in results]
+    with logfire.span("vector_store.search") as span:
+        span.set_attribute("limit", limit)
+        results = client.query_points(
+            collection_name=settings.qdrant_collection,
+            query=query_vector,
+            limit=limit,
+            with_payload=True,
+        ).points
+        span.set_attribute("num_results", len(results))
+        return [{**point.payload, "score": point.score} for point in results]
