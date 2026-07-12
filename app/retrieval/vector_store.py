@@ -39,12 +39,16 @@ def upsert_chunks(chunks: list[dict], vectors: list[list[float]]) -> None:
     client.upsert(collection_name=settings.qdrant_collection, points=points)
 
 
-def search(query_vector: list[float]) -> list[dict]:
-    """Return the top_k most similar payloads, each with its similarity score."""
+def search(query_vector: list[float], limit: int = settings.rerank_candidates) -> list[dict]:
+    """Return the `limit` most similar payloads, each with its similarity score.
+
+    Defaults to the wider rerank_candidates pool so a reranker can re-score them
+    down to top_k; pass a smaller limit for direct (non-reranked) retrieval.
+    """
     results = client.query_points(
         collection_name=settings.qdrant_collection,
         query=query_vector,
-        limit=settings.top_k,
+        limit=limit,
         with_payload=True,
     ).points
     return [{**point.payload, "score": point.score} for point in results]

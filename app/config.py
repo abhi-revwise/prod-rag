@@ -19,7 +19,14 @@ class Settings(BaseSettings):
 
     # Embedding / retrieval
     embed_batch_size: int = 50
-    top_k: int = 5
+    top_k: int = 5  # final chunks kept after reranking
+
+    # Reranking
+    rerank_candidates: int = 20  # candidates pulled from Qdrant before reranking
+    rerank_model: str = "ms-marco-MiniLM-L-12-v2"
+
+    # Conversational memory
+    max_history_turns: int = 5
 
     # Qdrant (local, on-disk)
     qdrant_path: str = "./qdrant_data"
